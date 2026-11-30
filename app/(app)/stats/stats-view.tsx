@@ -8,6 +8,7 @@ import {
   LoaderCircleIcon,
   RefreshCwIcon,
   SlidersHorizontalIcon,
+  SparklesIcon,
   TriangleAlertIcon,
   UserSearchIcon,
 } from "lucide-react";
@@ -209,6 +210,14 @@ export function StatsView({ user }: { user?: string }) {
           actions={
             <>
               {backButton}
+              {!profile && (
+                <Button variant="outline" asChild>
+                  <Link href="/galaxy">
+                    <SparklesIcon />
+                    Galaxie
+                  </Link>
+                </Button>
+              )}
               {searchButton}
               <Button
                 variant="ghost"

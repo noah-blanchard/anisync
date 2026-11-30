@@ -9,6 +9,21 @@ export type ChangelogRelease = {
 /** Newest first. Add an entry (and bump package.json) with each user-facing change. */
 export const CHANGELOG: ChangelogRelease[] = [
   {
+    version: "1.13.0",
+    date: "2026-11-30",
+    title: "La galaxie",
+    changes: [
+      "Nouvelle Galaxie 3D (Stats → Galaxie, ou ✦ dans la bibliothèque) : chaque anime de ta liste devient une jaquette dans l'espace, avec une entrée en hyperespace.",
+      "Un amas par genre ; plus ta note est haute, plus la jaquette est grande et brille ; tes 10/10 pulsent, ce que tu regardes est en orbite autour du cœur, ton « À voir » forme un halo et tes abandons une ceinture d'astéroïdes.",
+      "Les suites sont reliées en constellations, parcourues par une étincelle de la première saison à la suivante.",
+      "Touche une jaquette : la caméra vole jusqu'à elle, puis « Ouvrir la fiche ».",
+      "Machine à remonter le temps : rejoue ton historique, les jaquettes apparaissent une à une à leur date.",
+      "Quatre formes : Galaxie, Spirale (une année par étage), Sphère (les mieux notés en haut) et Tunnel (avance dans tes années).",
+      "Gravité : secoue ton téléphone (ou ⚡) et tout s'écroule… avant de revenir en place. Gyroscope : incline le téléphone pour regarder autour.",
+      "Capture : partage une image de ta galaxie.",
+    ],
+  },
+  {
     version: "1.12.0",
     date: "2026-11-30",
     title: "Listes perso AniList",

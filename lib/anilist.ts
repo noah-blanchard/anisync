@@ -716,3 +716,58 @@ export async function fetchUserList(name: string): Promise<{ user: RawUser; entr
   }
   return { user: data.User, entries: [...byMedia.values()] };
 }
+
+// ---------------------------------------------------------------------------
+// Galaxy: sequel links between the anime of my list
+// ---------------------------------------------------------------------------
+
+const linksSchema = z.object({
+  Page: z.object({
+    media: z.array(
+      z
+        .object({
+          id: z.number(),
+          relations: z
+            .object({
+              edges: z
+                .array(z.object({ relationType: z.string().nullish(), node: z.object({ id: z.number() }).nullish() }).nullish())
+                .nullish(),
+            })
+            .nullish(),
+        })
+        .nullish(),
+    ),
+  }),
+});
+
+/** Relations drawn as constellations: one title continues the other. */
+const LINK_RELATIONS = new Set(["SEQUEL", "PREQUEL"]);
+
+/** Pairs [earlier, later] of anime in `ids` that are a sequel of one another (50 per query). */
+export async function fetchSequelLinks(ids: readonly number[]): Promise<Array<[number, number]>> {
+  const known = new Set(ids);
+  const seen = new Set<string>();
+  const links: Array<[number, number]> = [];
+  for (let i = 0; i < ids.length; i += RESOLVE_BATCH) {
+    const batch = ids.slice(i, i + RESOLVE_BATCH);
+    const data = await gql(
+      `query ($ids: [Int]) { Page(perPage: ${RESOLVE_BATCH}) { media(id_in: $ids, type: ANIME) { id relations { edges { relationType node { id } } } } } }`,
+      { ids: batch },
+      linksSchema,
+      { label: "query Page(relations)", auth: "optional" },
+    );
+    for (const media of data.Page.media) {
+      if (!media) continue;
+      for (const edge of media.relations?.edges ?? []) {
+        const other = edge?.node?.id;
+        if (!edge?.relationType || !LINK_RELATIONS.has(edge.relationType) || other === undefined || !known.has(other)) continue;
+        const pair: [number, number] = edge.relationType === "SEQUEL" ? [media.id, other] : [other, media.id];
+        const id = pair.join(">");
+        if (seen.has(id)) continue;
+        seen.add(id);
+        links.push(pair);
+      }
+    }
+  }
+  return links;
+}

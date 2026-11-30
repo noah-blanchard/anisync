@@ -1,6 +1,7 @@
 "use client";
 
-import { CheckSquareIcon, ListChecksIcon, SearchIcon, XIcon } from "lucide-react";
+import { CheckSquareIcon, ListChecksIcon, SearchIcon, SparklesIcon, XIcon } from "lucide-react";
+import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import * as React from "react";
 import { PageHeader } from "@/components/app-shell";
@@ -136,13 +137,20 @@ export function LibraryView() {
         title="Bibliothèque"
         subtitle={data ? `${data.entries.length} entrées au total` : " "}
         actions={
-          listsAvailable && !mode ? (
+          !mode ? (
             <>
-              <Button variant="outline" onClick={() => setMode({ type: "select", keys: new Set() })}>
-                <CheckSquareIcon />
-                Sélectionner
+              <Button variant="outline" size="icon" asChild>
+                <Link href="/galaxy" aria-label="Ouvrir la galaxie 3D">
+                  <SparklesIcon />
+                </Link>
               </Button>
-              {customLists.length > 0 && (
+              {listsAvailable && (
+                <Button variant="outline" onClick={() => setMode({ type: "select", keys: new Set() })} aria-label="Sélectionner">
+                  <CheckSquareIcon />
+                  <span className="hidden sm:inline">Sélectionner</span>
+                </Button>
+              )}
+              {listsAvailable && customLists.length > 0 && (
                 <Button
                   variant="outline"
                   onClick={() => setMode({ type: "fill", list: list || customLists[0] || "" })}
