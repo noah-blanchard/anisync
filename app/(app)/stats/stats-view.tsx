@@ -4,6 +4,7 @@ import {
   ArrowLeftIcon,
   ClapperboardIcon,
   ExternalLinkIcon,
+  Gamepad2Icon,
   InfoIcon,
   ListIcon,
   LoaderCircleIcon,
@@ -211,6 +212,13 @@ export function StatsView({ user }: { user?: string }) {
           actions={
             <>
               {backButton}
+              {!profile && (
+                <Button variant="outline" size="icon" asChild>
+                  <Link href="/rhythm" aria-label="Mode rythme : le morceau du jour">
+                    <Gamepad2Icon />
+                  </Link>
+                </Button>
+              )}
               {!profile && (
                 <Button variant="outline" asChild>
                   <Link href="/opening">

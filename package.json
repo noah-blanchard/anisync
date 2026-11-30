@@ -1,6 +1,6 @@
 {
   "name": "anisync",
-  "version": "1.15.0",
+  "version": "1.16.0",
   "private": true,
   "description": "Suivi d'anime synchronisé entre MyAnimeList et AniList, et de séries et films directement dans l'app",
   "license": "MIT",

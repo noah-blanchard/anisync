@@ -1,7 +1,7 @@
 "use client";
 
 import { GeistSans } from "geist/font/sans";
-import { ClapperboardIcon, DownloadIcon, PlayIcon, RefreshCwIcon, ShuffleIcon, XIcon } from "lucide-react";
+import { ClapperboardIcon, DownloadIcon, Gamepad2Icon, PlayIcon, RefreshCwIcon, ShuffleIcon, XIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import * as React from "react";
@@ -298,6 +298,9 @@ export function OpeningView() {
             Style <span className="font-semibold text-white">{STYLE_LABELS[script.style]}</span> · {Math.round((script.song.totalBars * 4 * 60) / script.song.bpm)} s · {script.song.bpm} BPM
           </p>
           <p className="text-xs text-white/60">Monte le son 🔊</p>
+          <Link href={`/rhythm?seed=${script.seed}`} className="text-xs font-semibold text-white/80 underline underline-offset-4 hover:text-white">
+            Ou joue ce morceau en mode rythme 🎮
+          </Link>
         </div>
       )}
 
@@ -317,6 +320,10 @@ export function OpeningView() {
               Exporter la vidéo
             </button>
           )}
+          <Link href={`/rhythm?seed=${script.seed}`} className={cn(button, "border border-white/20")}>
+            <Gamepad2Icon className="size-4" />
+            Jouer ce morceau
+          </Link>
         </div>
       )}
     </div>

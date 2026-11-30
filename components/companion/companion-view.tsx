@@ -1,6 +1,7 @@
 "use client";
 
-import { CheckIcon, HeartIcon, LockIcon, PencilIcon, SparklesIcon } from "lucide-react";
+import { CheckIcon, Gamepad2Icon, HeartIcon, LockIcon, PencilIcon, SparklesIcon } from "lucide-react";
+import Link from "next/link";
 import * as React from "react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/app-shell";
@@ -269,6 +270,20 @@ export function CompanionView() {
           ))}
         </ul>
       </section>
+
+      {!firstVisit && (
+        <Link
+          href="/rhythm"
+          className="flex items-center gap-3 rounded-2xl border border-border bg-card p-4 transition-colors hover:border-foreground/20"
+          style={{ background: `linear-gradient(110deg, ${palette.main}26, transparent 60%)` }}
+        >
+          <Gamepad2Icon className="size-6 shrink-0" style={{ color: palette.dark }} aria-hidden />
+          <span className="min-w-0 flex-1">
+            <span className="block font-semibold">Danser avec {name}</span>
+            <span className="block text-sm text-muted-foreground">Le morceau du jour, composé à partir de ta liste, en mode rythme.</span>
+          </span>
+        </Link>
+      )}
 
       <section className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4 text-sm">
         <div className="flex items-center justify-between gap-4">

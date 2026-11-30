@@ -9,6 +9,19 @@ export type ChangelogRelease = {
 /** Newest first. Add an entry (and bump package.json) with each user-facing change. */
 export const CHANGELOG: ChangelogRelease[] = [
   {
+    version: "1.16.0",
+    date: "2026-11-30",
+    title: "Mode rythme",
+    changes: [
+      "Ton opening devient un jeu de rythme : les notes tombent au tempo de la musique composée à partir de ta liste (Stats → 🎮, ou « Jouer ce morceau » à la fin de l'opening).",
+      "La partition naît du morceau lui-même : grosse caisse, caisse claire, arpèges et mélodie du refrain, avec des notes longues à tenir.",
+      "Un morceau du jour, le même sur tous tes appareils, et « Autre morceau » pour en composer un nouveau.",
+      "Trois difficultés, des jugements Parfait / Super / Bien, des combos, et le mode Fever (×1,5) au refrain dès 30 de combo.",
+      "Note de S à D, Full Combo et records par morceau. Ton compagnon danse pendant la partie et commente ta performance.",
+      "Au doigt sur téléphone, avec D F J K (ou les flèches) sur ordinateur.",
+    ],
+  },
+  {
     version: "1.15.0",
     date: "2026-11-30",
     title: "Ton compagnon",

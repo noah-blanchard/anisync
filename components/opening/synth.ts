@@ -5,7 +5,7 @@
  */
 import { degreeToMidi, triad, type OpeningScript, type OpeningStyle, type Section } from "@/lib/opening";
 
-type Event =
+export type SongEvent =
   | { beat: number; kind: "kick" | "snare" | "hat" | "openhat" | "crash" | "impact"; v: number }
   | { beat: number; kind: "riser"; length: number }
   | { beat: number; kind: "bass" | "pluck" | "lead"; midi: number; length: number; v: number }
@@ -17,9 +17,9 @@ const TICK_MS = 25;
 const hz = (midi: number) => 440 * 2 ** ((midi - 69) / 12);
 
 /** Every note of the song, in beats. */
-export function composeEvents(script: OpeningScript): Event[] {
+export function composeEvents(script: OpeningScript): SongEvent[] {
   const { song, sections, style } = script;
-  const events: Event[] = [];
+  const events: SongEvent[] = [];
   const chordMidis = (bar: number, octave: number) =>
     triad(song.chords[bar] ?? 0).map((d) => degreeToMidi(song.root + octave * 12, song.mode, d));
   const busy = style === "hype" || style === "epic";
@@ -90,7 +90,7 @@ export function composeEvents(script: OpeningScript): Event[] {
   return events.sort((a, b) => a.beat - b.beat);
 }
 
-function drumsFor(events: Event[], section: Section, b: number, at: number, last: boolean, busy: boolean) {
+function drumsFor(events: SongEvent[], section: Section, b: number, at: number, last: boolean, busy: boolean) {
   const push = (beat: number, kind: "kick" | "snare" | "hat" | "openhat" | "crash" | "impact", v = 1) =>
     events.push({ beat: at + beat, kind, v });
   switch (section.kind) {
@@ -144,7 +144,7 @@ export class OpeningSynth {
   readonly ctx: AudioContext;
   /** Recordable copy of the output */
   readonly stream: MediaStream;
-  private readonly events: Event[];
+  private readonly events: SongEvent[];
   private readonly spb: number;
   private readonly bus: GainNode;
   private readonly reverb: GainNode;
@@ -213,6 +213,16 @@ export class OpeningSynth {
     return (this.ctx.currentTime - this.startTime) / this.spb;
   }
 
+  /** Beat the listener hears now: the audio clock minus the output latency (for rhythm judging). */
+  heardBeat(): number {
+    const latency = (this.ctx as AudioContext & { outputLatency?: number }).outputLatency || this.ctx.baseLatency || 0;
+    return (this.ctx.currentTime - latency - this.startTime) / this.spb;
+  }
+
+  get secondsPerBeat(): number {
+    return this.spb;
+  }
+
   start(delay = 0.12) {
     this.startTime = this.ctx.currentTime + delay;
     this.cursor = 0;
@@ -250,7 +260,7 @@ export class OpeningSynth {
   // Instruments
   // -------------------------------------------------------------------------
 
-  private play(e: Event, t: number) {
+  private play(e: SongEvent, t: number) {
     switch (e.kind) {
       case "kick":
         return this.kick(t, e.v);
