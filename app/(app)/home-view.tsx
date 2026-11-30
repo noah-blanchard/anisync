@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { PageHeader } from "@/components/app-shell";
 import { BoosterShelf } from "@/components/booster/booster-shelf";
 import { CompanionDock } from "@/components/companion/companion-dock";
+import { MagazineCard } from "@/components/magazine/magazine-card";
 import { ENTRY_GRID, EntryCard } from "@/components/entry-card";
 import { EmptyState, ErrorState, ListSkeleton } from "@/components/list-states";
 import { useOverlay } from "@/components/overlay-context";
@@ -87,6 +88,7 @@ export function HomeView() {
 
       <InstallCard />
       <BoosterShelf />
+      <MagazineCard />
 
       {kindAvailable && <KindFilter value={kind} onChange={setKind} counts={kindCounts} className="mb-4" />}
 

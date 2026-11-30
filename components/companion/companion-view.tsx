@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils";
 import { Creature, PALETTES } from "./creature";
 import { Evolution } from "./evolution";
 
-const PET_REACTIONS = ["Hihi !", "Encore !", "♥", "Ça chatouille !", "Mmmh…", "Tu es le meilleur !", "Prrr…"];
+const PET_REACTIONS = ["Hihi !", "Encore !", "♥", "Ça chatouille !", "Mmmh…", "Tu es au top !", "Prrr…"];
 
 function NameForm({ initial, onSave, onCancel, cta = "Enregistrer" }: { initial: string; onSave: (name: string) => void; onCancel?: () => void; cta?: string }) {
   const [value, setValue] = React.useState(initial);

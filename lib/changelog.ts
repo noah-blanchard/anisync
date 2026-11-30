@@ -9,6 +9,17 @@ export type ChangelogRelease = {
 /** Newest first. Add an entry (and bump package.json) with each user-facing change. */
 export const CHANGELOG: ChangelogRelease[] = [
   {
+    version: "1.17.0",
+    date: "2026-11-30",
+    title: "AniSync Mag",
+    changes: [
+      "Chaque semaine, un magazine écrit à partir de ta liste : AniSync Mag, sur l'accueil.",
+      "Une vraie maquette de magazine qui se feuillette : les pages tournent en 3D au doigt, à la souris ou avec les flèches, en double page sur grand écran.",
+      "Au sommaire : la une avec ton anime star, l'édito de la semaine, un grand reportage, ton top 5, des faits divers tirés de ta liste, l'interview exclusive de ton compagnon, un horoscope otaku et un quiz « devine l'anime ».",
+      "Imprime-le en A4 depuis le bouton imprimante.",
+    ],
+  },
+  {
     version: "1.16.0",
     date: "2026-11-30",
     title: "Mode rythme",
