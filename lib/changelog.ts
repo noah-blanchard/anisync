@@ -9,6 +9,18 @@ export type ChangelogRelease = {
 /** Newest first. Add an entry (and bump package.json) with each user-facing change. */
 export const CHANGELOG: ChangelogRelease[] = [
   {
+    version: "1.14.0",
+    date: "2026-11-30",
+    title: "Ton opening",
+    changes: [
+      "Stats → Opening : AniSync réalise le générique d'ouverture d'un anime dont tu es le héros, à partir de ta liste.",
+      "La musique est composée en direct : batterie, basse, nappes, arpèges et mélodie, sur la progression « royale » des openings. Le style suit tes genres (shōnen survolté, épopée, lumineux ou sombre).",
+      "Le casting : ta référence, ton premier amour, ton obsession, ton dernier coup de cœur, ton combat en cours, l'abandon qui te hante… chacun présenté à l'écran.",
+      "Tes heures et tes épisodes qui défilent sur la montée, puis un refrain monté au rythme de la batterie, et un titre rien qu'à toi.",
+      "« Nouvelle version » change la mélodie, le titre et le montage. « Exporter la vidéo » l'enregistre avec le son, prête à partager.",
+    ],
+  },
+  {
     version: "1.13.0",
     date: "2026-11-30",
     title: "La galaxie",

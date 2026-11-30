@@ -2,6 +2,7 @@
 
 import {
   ArrowLeftIcon,
+  ClapperboardIcon,
   ExternalLinkIcon,
   InfoIcon,
   ListIcon,
@@ -210,6 +211,14 @@ export function StatsView({ user }: { user?: string }) {
           actions={
             <>
               {backButton}
+              {!profile && (
+                <Button variant="outline" asChild>
+                  <Link href="/opening">
+                    <ClapperboardIcon />
+                    Opening
+                  </Link>
+                </Button>
+              )}
               {!profile && (
                 <Button variant="outline" asChild>
                   <Link href="/galaxy">
