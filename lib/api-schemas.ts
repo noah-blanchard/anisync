@@ -71,3 +71,11 @@ export const listNamesSchema = z.object({
   names: z.array(listName).max(100),
   renames: z.array(z.object({ from: listName, to: listName })).max(100).optional(),
 });
+
+export const companionPatchSchema = z
+  .object({
+    name: z.string().trim().max(24).nullable().optional(),
+    stageSeen: z.number().int().min(0).max(4).optional(),
+    pet: z.literal(true).optional(),
+  })
+  .refine((p) => p.name !== undefined || p.stageSeen !== undefined || p.pet !== undefined, { message: "Rien à modifier" });

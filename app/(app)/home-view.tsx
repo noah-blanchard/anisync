@@ -5,6 +5,7 @@ import * as React from "react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/app-shell";
 import { BoosterShelf } from "@/components/booster/booster-shelf";
+import { CompanionDock } from "@/components/companion/companion-dock";
 import { ENTRY_GRID, EntryCard } from "@/components/entry-card";
 import { EmptyState, ErrorState, ListSkeleton } from "@/components/list-states";
 import { useOverlay } from "@/components/overlay-context";
@@ -62,6 +63,7 @@ export function HomeView() {
         subtitle={data ? `${watching.length} ${noun}${watching.length > 1 ? "s" : ""} en cours` : " "}
         actions={
           <>
+            <CompanionDock />
             <Button variant="outline" onClick={() => open({ type: "check" })} disabled={!data}>
               <ListChecksIcon />
               Tout vérifier

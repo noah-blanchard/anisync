@@ -115,3 +115,14 @@ export const tmdbMedia = sqliteTable(
 
 export type ConnectionRow = typeof connections.$inferSelect;
 export type IdMapRow = typeof idMap.$inferSelect;
+
+/** The companion (one row, id 1): what cannot be derived from the list. */
+export const companion = sqliteTable("companion", {
+  id: integer("id").primaryKey(),
+  name: text("name"),
+  /** epoch milliseconds */
+  bornAt: integer("born_at").notNull(),
+  /** Highest evolution stage already celebrated (0-4) */
+  stageSeen: integer("stage_seen").notNull().default(0),
+  pets: integer("pets").notNull().default(0),
+});

@@ -36,6 +36,13 @@
       "when": 1793988955770,
       "tag": "0004_local_media",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1796017621046,
+      "tag": "0005_companion",
+      "breakpoints": true
     }
   ]
 }

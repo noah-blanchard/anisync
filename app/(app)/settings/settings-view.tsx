@@ -365,6 +365,14 @@ export function SettingsView({
 
       <BoosterSection />
 
+      <Section title="Compagnon" description="La petite créature qui grandit avec tes visionnages.">
+        <div>
+          <Button variant="outline" asChild>
+            <Link href="/companion">Voir mon compagnon</Link>
+          </Button>
+        </div>
+      </Section>
+
       {connections.anilist && (
         <Section
           title="Listes perso"

@@ -9,6 +9,19 @@ export type ChangelogRelease = {
 /** Newest first. Add an entry (and bump package.json) with each user-facing change. */
 export const CHANGELOG: ChangelogRelease[] = [
   {
+    version: "1.15.0",
+    date: "2026-11-30",
+    title: "Ton compagnon",
+    changes: [
+      "Un compagnon vit maintenant dans AniSync : il éclot d'un œuf, puis grandit avec chaque épisode (1 XP) et chaque anime terminé (25 XP). Donne-lui un nom !",
+      "Sa lignée suit tes genres : Flamme (action, sport), Astral (fantasy, SF), Pétale (comédie, romance, tranche de vie) ou Ombre (drame, mystère, thriller).",
+      "Cinq stades (Œuf, Bébé, Jeune, Adulte, Légendaire), avec une cinématique d'évolution.",
+      "Son humeur suit ton rythme : fier quand tu termines un anime, ému après un 10/10, il s'ennuie puis s'endort si tu ne regardes plus rien.",
+      "Il te parle de tes anime, se laisse caresser, gagne des traits de caractère et débloque sept accessoires (écharpe, couronne, casque audio…).",
+      "Il se tient en haut de l'accueil et réagit à chaque épisode ajouté ; touche-le pour ouvrir sa page.",
+    ],
+  },
+  {
     version: "1.14.0",
     date: "2026-11-30",
     title: "Ton opening",
