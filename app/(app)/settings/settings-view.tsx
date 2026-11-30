@@ -365,6 +365,19 @@ export function SettingsView({
 
       <BoosterSection />
 
+      {connections.anilist && (
+        <Section
+          title="Listes perso"
+          description="Crée, renomme et réordonne les listes perso de ton compte AniList, puis range-y tes anime."
+        >
+          <div>
+            <Button variant="outline" asChild>
+              <Link href="/settings/lists">Gérer mes listes</Link>
+            </Button>
+          </div>
+        </Section>
+      )}
+
       <Section
         title="Restaurer ma liste"
         description="Remets MyAnimeList et AniList dans l'état d'un instantané quotidien, différence par différence."

@@ -53,3 +53,21 @@ export const boosterSwipeSchema = z.object({
 });
 
 export const boosterUndoSchema = z.object({ anilistId: id });
+
+const listName = z.string().trim().min(1, "Nom de liste vide").max(100);
+
+export const entryListsSchema = z.object({
+  key: z.string().trim().min(1).max(100),
+  lists: z.array(listName).max(100),
+});
+
+export const bulkListSchema = z.object({
+  keys: z.array(z.string().trim().min(1).max(100)).min(1).max(500),
+  list: listName,
+  action: z.enum(["add", "remove"]),
+});
+
+export const listNamesSchema = z.object({
+  names: z.array(listName).max(100),
+  renames: z.array(z.object({ from: listName, to: listName })).max(100).optional(),
+});

@@ -9,6 +9,18 @@ export type ChangelogRelease = {
 /** Newest first. Add an entry (and bump package.json) with each user-facing change. */
 export const CHANGELOG: ChangelogRelease[] = [
   {
+    version: "1.12.0",
+    date: "2026-11-30",
+    title: "Listes perso AniList",
+    changes: [
+      "Range tes anime dans tes listes perso AniList : touche une liste dans la fiche d'un anime pour l'y ajouter ou l'en retirer.",
+      "Bibliothèque : garde le doigt appuyé sur une jaquette (ou « Sélectionner ») pour en cocher plusieurs, puis « Ajouter » ou « Retirer » d'une liste.",
+      "Bibliothèque : « Remplir une liste » ajoute ou retire un anime d'un simple tap sur sa jaquette.",
+      "Nouveau filtre par liste perso dans la bibliothèque.",
+      "Paramètres → Mes listes perso : crée, renomme, réordonne et supprime tes listes. MyAnimeList n'a pas de listes perso : elles restent sur AniList.",
+    ],
+  },
+  {
     version: "1.11.0",
     date: "2026-11-06",
     title: "Séries et films, sans Simkl",

@@ -1,21 +1,28 @@
 "use client";
 
-import { SearchIcon, XIcon } from "lucide-react";
-import { useSearchParams } from "next/navigation";
+import { CheckSquareIcon, ListChecksIcon, SearchIcon, XIcon } from "lucide-react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import * as React from "react";
 import { PageHeader } from "@/components/app-shell";
+import { ALL_LISTS, ListFilter } from "@/components/custom-lists";
 import { ENTRY_GRID, EntryCard } from "@/components/entry-card";
+import { FillCard, ListModeBar, type ListMode } from "@/components/list-mode";
+import { Button } from "@/components/ui/button";
 import { countKinds, KindFilter, matchesKind, useKindFilter } from "@/components/kind-filter";
 import { EmptyState, ErrorState, ListSkeleton } from "@/components/list-states";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { canHaveLists, useCustomListNames, useListCounts } from "@/hooks/use-custom-lists";
 import { useList } from "@/hooks/use-list";
 import { useStableOrder } from "@/hooks/use-stable-order";
 import type { CanonicalStatus } from "@/lib/mapping";
 import { displayState, type MergedEntry } from "@/lib/merge";
 
+const ALL_STATUSES: CanonicalStatus[] = ["watching", "rewatching", "completed", "on_hold", "dropped", "plan_to_watch"];
+
 const TABS: { id: string; label: string; statuses: CanonicalStatus[] }[] = [
+  { id: "all", label: "Tous", statuses: ALL_STATUSES },
   { id: "watching", label: "En cours", statuses: ["watching", "rewatching"] },
   { id: "completed", label: "Terminés", statuses: ["completed"] },
   { id: "on_hold", label: "En pause", statuses: ["on_hold"] },
@@ -38,7 +45,38 @@ function normalize(text: string) {
 export function LibraryView() {
   const { data, isPending, error, refetch } = useList();
   const params = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
   const [tab, setTab] = React.useState("watching");
+  const [mode, setMode] = React.useState<ListMode>(null);
+  const customLists = useCustomListNames();
+  const listCounts = useListCounts();
+  const listParam = params.get("list") ?? ALL_LISTS;
+  // A list removed or renamed elsewhere falls back to every list.
+  const list = customLists?.includes(listParam) ? listParam : ALL_LISTS;
+
+  const setList = React.useCallback(
+    (next: string) => {
+      const query = new URLSearchParams(params.toString());
+      if (next) query.set("list", next);
+      else query.delete("list");
+      // A custom list mixes statuses: show them all.
+      if (next) setTab("all");
+      else setTab((t) => (t === "all" ? "watching" : t));
+      router.replace(query.size ? `${pathname}?${query.toString()}` : pathname, { scroll: false });
+    },
+    [params, pathname, router],
+  );
+
+  // Escape leaves selection / fill mode.
+  React.useEffect(() => {
+    if (!mode) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !e.defaultPrevented) setMode(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [mode]);
   const [query, setQuery] = React.useState("");
   const [sort, setSort] = React.useState<Sort>("updated");
   const searchRef = React.useRef<HTMLInputElement>(null);
@@ -56,12 +94,12 @@ export function LibraryView() {
     for (const t of TABS) result[t.id] = 0;
     for (const entry of data?.entries ?? []) {
       if (!matchesKind(entry, kind)) continue;
+      if (list && !entry.customLists?.includes(list)) continue;
       const status = displayState(entry)?.status;
-      const t = TABS.find((x) => status && x.statuses.includes(status));
-      if (t) result[t.id] = (result[t.id] ?? 0) + 1;
+      for (const t of TABS) if (status && t.statuses.includes(status)) result[t.id] = (result[t.id] ?? 0) + 1;
     }
     return result;
-  }, [data, kind]);
+  }, [data, kind, list]);
 
   const filtered = React.useMemo(() => {
     const statuses = TABS.find((t) => t.id === tab)?.statuses ?? [];
@@ -70,24 +108,64 @@ export function LibraryView() {
       .filter((e) => {
         const status = displayState(e)?.status;
         if (!matchesKind(e, kind)) return false;
+        if (list && !e.customLists?.includes(list)) return false;
         if (!status || !statuses.includes(status)) return false;
         if (!q) return true;
         return normalize(`${e.title} ${e.englishTitle ?? ""}`).includes(q);
       })
       .sort(SORTERS[sort]);
-  }, [data, tab, query, sort, kind]);
+  }, [data, tab, query, sort, kind, list]);
 
-  const ordered = useStableOrder(filtered, `${data?.fetchedAt}|${tab}|${query}|${sort}|${kind}`);
+  const ordered = useStableOrder(filtered, `${data?.fetchedAt}|${tab}|${query}|${sort}|${kind}|${list}`);
+  const listsAvailable = customLists !== null;
+  const selectable = React.useMemo(() => ordered.filter(canHaveLists), [ordered]);
+  const visibleTabs = TABS.filter((t) => t.id !== "all" || list || tab === "all");
+
+  const toggleSelected = (key: string) =>
+    setMode((m) => {
+      if (m?.type !== "select") return m;
+      const keys = new Set(m.keys);
+      if (keys.has(key)) keys.delete(key);
+      else keys.add(key);
+      return { ...m, keys };
+    });
 
   return (
     <>
-      <PageHeader title="Bibliothèque" subtitle={data ? `${data.entries.length} entrées au total` : " "} />
+      <PageHeader
+        title="Bibliothèque"
+        subtitle={data ? `${data.entries.length} entrées au total` : " "}
+        actions={
+          listsAvailable && !mode ? (
+            <>
+              <Button variant="outline" onClick={() => setMode({ type: "select", keys: new Set() })}>
+                <CheckSquareIcon />
+                Sélectionner
+              </Button>
+              {customLists.length > 0 && (
+                <Button
+                  variant="outline"
+                  onClick={() => setMode({ type: "fill", list: list || customLists[0] || "" })}
+                  aria-label="Remplir une liste perso"
+                >
+                  <ListChecksIcon />
+                  <span className="hidden sm:inline">Remplir une liste</span>
+                  <span className="sm:hidden">Remplir</span>
+                </Button>
+              )}
+            </>
+          ) : null
+        }
+      />
 
       <div className="mb-5 flex flex-col gap-3">
         {kindAvailable && <KindFilter value={kind} onChange={setKind} counts={kindCounts} />}
+        {listsAvailable && customLists.length > 0 && mode?.type !== "fill" && (
+          <ListFilter lists={customLists} value={list} onChange={setList} counts={listCounts} />
+        )}
         <Tabs value={tab} onValueChange={setTab}>
           <TabsList aria-label="Statut">
-            {TABS.map((t) => (
+            {visibleTabs.map((t) => (
               <TabsTrigger key={t.id} value={t.id}>
                 {t.label}
                 <span className="text-xs text-muted-foreground tabular-nums">{counts[t.id] ?? 0}</span>
@@ -138,16 +216,54 @@ export function LibraryView() {
         <ErrorState message={error.message} onRetry={() => refetch()} />
       ) : ordered.length === 0 ? (
         <EmptyState
-          title={query ? "Aucun résultat" : "Rien ici"}
-          description={query ? "Essaie un autre titre." : undefined}
-          cta={query ? undefined : { href: "/add", label: "Ajouter un titre" }}
+          title={query ? "Aucun résultat" : list ? `« ${list} » est vide ici` : "Rien ici"}
+          description={
+            query
+              ? "Essaie un autre titre."
+              : list
+                ? "Change d'onglet, ou utilise « Remplir une liste » pour y ranger tes anime."
+                : undefined
+          }
+          cta={query || list ? undefined : { href: "/add", label: "Ajouter un titre" }}
         />
       ) : (
         <div className={ENTRY_GRID}>
-          {ordered.map((entry) => (
-            <EntryCard key={entry.key} entry={entry} showKind={kindAvailable && kind === "all"} />
-          ))}
+          {ordered.map((entry) => {
+            const showKind = kindAvailable && kind === "all";
+            if (mode?.type === "fill") {
+              return <FillCard key={entry.key} entry={entry} list={mode.list} showKind={showKind} />;
+            }
+            const eligible = canHaveLists(entry);
+            return (
+              <EntryCard
+                key={entry.key}
+                entry={entry}
+                showKind={showKind}
+                onLongPress={listsAvailable && eligible ? () => setMode({ type: "select", keys: new Set([entry.key]) }) : undefined}
+                select={
+                  mode?.type === "select"
+                    ? {
+                        checked: mode.keys.has(entry.key),
+                        disabled: !eligible,
+                        label: eligible ? `Sélectionner ${entry.title}` : `${entry.title} : pas de liste perso possible`,
+                        onToggle: () => toggleSelected(entry.key),
+                      }
+                    : undefined
+                }
+              />
+            );
+          })}
         </div>
+      )}
+
+      {mode && customLists && (
+        <ListModeBar
+          mode={mode}
+          lists={customLists}
+          visibleKeys={selectable.map((e) => e.key)}
+          onChange={setMode}
+          onExit={() => setMode(null)}
+        />
       )}
     </>
   );

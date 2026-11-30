@@ -56,15 +56,74 @@ function PlusOneButton({
   );
 }
 
+/** Selection / "fill a list" mode: the whole card toggles instead of opening the detail. */
+export interface CardSelect {
+  checked: boolean;
+  disabled?: boolean;
+  /** Accessible name of the toggle, e.g. "Sélectionner Frieren" */
+  label: string;
+  onToggle: () => void;
+}
+
+const LONG_PRESS_MS = 450;
+
+/** Long press (touch or mouse) on the card, cancelled when the finger moves (scrolling). */
+function useLongPress(onLongPress: (() => void) | undefined) {
+  const timer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const start = React.useRef<{ x: number; y: number } | null>(null);
+  const fired = React.useRef(false);
+  const cancel = () => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+  };
+  React.useEffect(() => cancel, []);
+  if (!onLongPress) return { fired, handlers: {} };
+  return {
+    fired,
+    handlers: {
+      onPointerDown: (e: React.PointerEvent) => {
+        if (e.button !== 0) return;
+        fired.current = false;
+        start.current = { x: e.clientX, y: e.clientY };
+        cancel();
+        timer.current = setTimeout(() => {
+          fired.current = true;
+          // Only the click right after the release is swallowed.
+          setTimeout(() => (fired.current = false), 800);
+          navigator.vibrate?.(10);
+          onLongPress();
+        }, LONG_PRESS_MS);
+      },
+      onPointerMove: (e: React.PointerEvent) => {
+        if (!start.current) return;
+        if (Math.hypot(e.clientX - start.current.x, e.clientY - start.current.y) > 10) cancel();
+      },
+      onPointerUp: cancel,
+      onPointerCancel: cancel,
+      onPointerLeave: cancel,
+      onContextMenu: (e: React.MouseEvent) => {
+        // Long press on touch screens opens the context menu: it is the selection gesture here.
+        if (e.nativeEvent instanceof PointerEvent && e.nativeEvent.pointerType !== "mouse") e.preventDefault();
+      },
+    },
+  };
+}
+
 export function EntryCard({
   entry,
   priority = false,
   showKind = false,
+  select,
+  onLongPress,
 }: {
   entry: MergedEntry;
   priority?: boolean;
   /** Show the Série / Film badge (kind filter on "Tout"). */
   showKind?: boolean;
+  /** Selection mode: tapping toggles, +1 is hidden. */
+  select?: CardSelect;
+  /** Long press on the card (enters selection mode in the library). */
+  onLongPress?: () => void;
 }) {
   const { open } = useOverlay();
   const actions = useEntryActions(entry.key);
@@ -85,13 +144,18 @@ export function EntryCard({
   const stepKeys = !isMovie;
 
   const openDetail = () => open({ type: "detail", key: entry.key });
+  const longPress = useLongPress(select ? undefined : onLongPress);
 
   return (
     <article
-      className="entry-accent group relative flex items-center gap-3 rounded-2xl border border-border bg-card p-2.5 transition-colors hover:border-foreground/15 md:flex-col md:items-stretch md:gap-0 md:p-0"
+      className={cn(
+        "entry-accent group relative flex items-center gap-3 rounded-2xl border border-border bg-card p-2.5 transition-[border-color,opacity] hover:border-foreground/15 md:flex-col md:items-stretch md:gap-0 md:p-0 [-webkit-touch-callout:none]",
+        select?.checked && "border-transparent ring-2 ring-primary hover:border-transparent",
+        select?.disabled && "opacity-45",
+      )}
       style={accentStyle(entry.color)}
       onKeyDown={(e) => {
-        if (!stepKeys) return;
+        if (!stepKeys || select) return;
         if ((e.key === "+" || e.key === "=") && canIncrement) {
           e.preventDefault();
           actions.increment();
@@ -102,13 +166,51 @@ export function EntryCard({
       }}
     >
       {/* Stretched button: the whole card opens the detail, +1 and badges sit above it. */}
-      <button
-        type="button"
-        onClick={openDetail}
-        aria-label={`Ouvrir ${entry.title}`}
-        aria-keyshortcuts="+"
-        className="absolute inset-0 z-0 rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-      />
+      {select ? (
+        <button
+          type="button"
+          onClick={() => {
+            // Releasing the long press that entered selection mode must not toggle the card back.
+            if (longPress.fired.current) {
+              longPress.fired.current = false;
+              return;
+            }
+            select.onToggle();
+          }}
+          disabled={select.disabled}
+          aria-pressed={select.checked}
+          aria-label={select.label}
+          className="absolute inset-0 z-20 rounded-2xl outline-none select-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed"
+        />
+      ) : (
+        <button
+          type="button"
+          onClick={() => {
+            // The long press already acted: do not also open the detail on release.
+            if (longPress.fired.current) {
+              longPress.fired.current = false;
+              return;
+            }
+            openDetail();
+          }}
+          aria-label={`Ouvrir ${entry.title}`}
+          aria-keyshortcuts="+"
+          className="absolute inset-0 z-0 rounded-2xl outline-none select-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+          {...longPress.handlers}
+        />
+      )}
+
+      {select && (
+        <span
+          aria-hidden
+          className={cn(
+            "pointer-events-none absolute top-2 left-2 z-10 inline-flex size-6 items-center justify-center rounded-full border-2 shadow-sm transition-colors md:top-3 md:left-3 md:size-7",
+            select.checked ? "border-primary bg-primary text-primary-foreground" : "border-white/80 bg-black/35",
+          )}
+        >
+          {select.checked && <CheckIcon className="size-4" strokeWidth={3} />}
+        </span>
+      )}
 
       <Cover
         src={entry.cover}
@@ -155,21 +257,25 @@ export function EntryCard({
             )}
             <SyncBadges entry={entry} onCompare={() => open({ type: "compare", key: entry.key })} />
           </div>
-          <PlusOneButton
-            entry={entry}
-            onClick={onAction}
-            disabled={!canIncrement}
-            className="pointer-events-auto hidden h-10 px-3.5 text-sm md:inline-flex"
-          />
+          {!select && (
+            <PlusOneButton
+              entry={entry}
+              onClick={onAction}
+              disabled={!canIncrement}
+              className="pointer-events-auto hidden h-10 px-3.5 text-sm md:inline-flex"
+            />
+          )}
         </div>
       </div>
 
-      <PlusOneButton
-        entry={entry}
-        onClick={onAction}
-        disabled={!canIncrement}
-        className="size-14 text-base md:hidden"
-      />
+      {!select && (
+        <PlusOneButton
+          entry={entry}
+          onClick={onAction}
+          disabled={!canIncrement}
+          className="size-14 text-base md:hidden"
+        />
+      )}
     </article>
   );
 }

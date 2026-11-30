@@ -6,6 +6,8 @@ import {
   resolveAniListId,
   resolveAniListIds,
   resolveMalId,
+  saveAniListCustomListNames,
+  saveAniListCustomLists,
   saveAniListEntry,
   searchAnime,
   type SearchResult,
@@ -18,6 +20,7 @@ import {
   saveIdMappings,
   type ConnectionInfo,
 } from "./connections";
+import { renameFixes, sameLists, toggleList, validateListNames, type ListRename } from "./custom-lists";
 import { isTmdbEnabled } from "./env";
 import { ServiceError, userMessage } from "./errors";
 import { deleteMalEntry, fetchMalList, updateMalEntry } from "./mal";
@@ -63,6 +66,8 @@ export interface ListPayload {
   errors: Partial<Record<ServiceName, string>>;
   /** TMDB is configured (API key set): shows and movies can be searched and added */
   tmdbEnabled: boolean;
+  /** AniList anime custom lists, in the user's order; null when the AniList list is unavailable */
+  customLists: string[] | null;
   fetchedAt: number;
 }
 
@@ -115,7 +120,8 @@ async function loadList(): Promise<ListPayload> {
 
   const errors: ListPayload["errors"] = {};
   const mal: MalListItem[] | null = malResult.status === "fulfilled" ? malResult.value : null;
-  const anilist: AniListListItem[] | null = anilistResult.status === "fulfilled" ? anilistResult.value : null;
+  const anilist: AniListListItem[] | null = anilistResult.status === "fulfilled" && anilistResult.value ? anilistResult.value.items : null;
+  const customLists = anilistResult.status === "fulfilled" && anilistResult.value ? anilistResult.value.customLists : null;
   if (malResult.status === "rejected") errors.mal = userMessage(malResult.reason);
   if (anilistResult.status === "rejected") errors.anilist = userMessage(anilistResult.reason);
   if (localResult.status === "rejected") console.warn(`[anisync] local list unavailable: ${userMessage(localResult.reason)}`);
@@ -146,6 +152,7 @@ async function loadList(): Promise<ListPayload> {
     sources: { mal: mal !== null, anilist: anilist !== null },
     errors,
     tmdbEnabled: isTmdbEnabled(),
+    customLists,
     fetchedAt: Date.now(),
   };
 }
@@ -548,4 +555,140 @@ async function searchMedia(q: string, kind: LocalKind): Promise<MediaSearchResul
     key: tmdbKey(kind, hit.tmdbId),
     inList: known.has(hit.tmdbId),
   }));
+}
+
+// ---------------------------------------------------------------------------
+// AniList custom lists (MAL has none: they live on AniList only)
+// ---------------------------------------------------------------------------
+
+export interface CustomListsResult {
+  key: string;
+  ok: boolean;
+  error?: string;
+  /** Lists now holding the anime (on success) */
+  customLists?: string[];
+  /** AniList state after the write (the entry is created on AniList when it was missing there) */
+  anilist?: EntryState | null;
+}
+
+function requireAniListLists(payload: ListPayload): string[] {
+  if (!getConnectionInfos().anilist) throw new ServiceError("anilist", 400, "AniList n'est pas connecté", "not_connected");
+  if (!payload.customLists) throw new ServiceError("anilist", 503, payload.errors.anilist ?? "Liste AniList indisponible");
+  return payload.customLists;
+}
+
+async function writeEntryLists(payload: ListPayload, entry: MergedEntry, lists: string[]): Promise<CustomListsResult> {
+  if (entry.kind !== "anime") throw new ServiceError("anilist", 400, "Les listes perso ne concernent que les anime");
+  if (entry.availability === "mal_only") throw new ServiceError("anilist", 400, "Cet anime n'existe pas sur AniList");
+  const ids = await completeIds(entry.malId, entry.anilistId, entry);
+  if (ids.anilistId === null) throw new ServiceError("anilist", 400, "Cet anime n'existe pas sur AniList");
+
+  // Missing on AniList (only on MAL so far): create it there first with the full state, so nothing is lost.
+  let current = entry;
+  if (!entry.anilist) {
+    const created = await writeEntry({ key: entry.key, malId: ids.malId, anilistId: ids.anilistId, patch: {}, targets: ["anilist"] });
+    if (!created.anilist.ok) throw new ServiceError("anilist", 502, created.anilist.error ?? "Ajout sur AniList impossible");
+    current = findEntry(globalForCache.__anisyncList?.payload ?? payload, { key: entry.key }) ?? entry;
+  }
+
+  const saved = await saveAniListCustomLists(ids.anilistId, lists);
+  const sources = globalForCache.__anisyncList?.payload.sources ?? NO_SOURCES;
+  updateCachedEntry(current, (e) => ({
+    ...withStates({ ...e, anilistId: e.anilistId ?? ids.anilistId }, { anilist: { ...saved.state } }, sources),
+    customLists: saved.customLists,
+  }));
+  return { key: entry.key, ok: true, customLists: saved.customLists, anilist: saved.state };
+}
+
+/** Sets every custom list of one anime at once. */
+export async function setEntryCustomLists(key: string, lists: readonly string[]): Promise<CustomListsResult> {
+  const payload = await getMergedList();
+  const userLists = requireAniListLists(payload);
+  const unknown = lists.find((l) => !userLists.includes(l));
+  if (unknown) throw new ServiceError("anilist", 400, `La liste « ${unknown} » n'existe pas`);
+  const entry = findEntry(payload, { key });
+  if (!entry) throw new ServiceError("anilist", 404, "Entrée introuvable");
+  return writeEntryLists(payload, entry, userLists.filter((l) => lists.includes(l)));
+}
+
+const BULK_CONCURRENCY = 2;
+
+/** Adds several anime to a list, or removes them from it. Each one is one AniList write. */
+export async function bulkCustomList(keys: readonly string[], list: string, on: boolean): Promise<CustomListsResult[]> {
+  const payload = await getMergedList();
+  const userLists = requireAniListLists(payload);
+  if (!userLists.includes(list)) throw new ServiceError("anilist", 400, `La liste « ${list} » n'existe pas`);
+
+  const queue = [...new Set(keys)];
+  const results: CustomListsResult[] = [];
+  const worker = async () => {
+    for (let key = queue.shift(); key !== undefined; key = queue.shift()) {
+      const entry = findEntry(globalForCache.__anisyncList?.payload ?? payload, { key });
+      if (!entry) {
+        results.push({ key, ok: false, error: "Entrée introuvable" });
+        continue;
+      }
+      const current = entry.customLists ?? [];
+      const next = toggleList(current, list, on, userLists);
+      if (sameLists(current, next) && entry.anilist) {
+        results.push({ key, ok: true, customLists: current, anilist: entry.anilist });
+        continue;
+      }
+      try {
+        results.push(await writeEntryLists(payload, entry, next));
+      } catch (error) {
+        results.push({ key, ok: false, error: userMessage(error) });
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(BULK_CONCURRENCY, queue.length) }, worker));
+  return results;
+}
+
+export interface CustomListNamesResult {
+  customLists: string[];
+  /** Entries moved by hand to a renamed list (AniList did not carry them over) */
+  moved: number;
+  /** Entries that could not be moved to a renamed list */
+  failed: number;
+}
+
+/**
+ * Replaces the user's list names: create, delete, reorder, and rename (`renames` maps old → new names
+ * so the anime follow their list). Entries of a deleted list simply leave it.
+ */
+export async function saveCustomListNames(names: readonly string[], renames: readonly ListRename[] = []): Promise<CustomListNamesResult> {
+  const payload = await getMergedList({ force: true });
+  const current = requireAniListLists(payload);
+  const valid = validateListNames(names);
+  if (!valid.ok) throw new ServiceError("anilist", 400, valid.error);
+  const effective = renames.filter((r) => r.from !== r.to && current.includes(r.from) && valid.names.includes(r.to));
+
+  const before = effective.length
+    ? payload.entries
+        .filter((e) => e.anilistId !== null && e.anilist && effective.some((r) => e.customLists?.includes(r.from)))
+        .map((e) => ({ id: e.anilistId as number, lists: e.customLists ?? [] }))
+    : [];
+
+  const saved = await saveAniListCustomListNames(valid.names);
+  invalidateList();
+
+  let moved = 0;
+  let failed = 0;
+  if (before.length > 0) {
+    const fresh = await getMergedList({ force: true });
+    const after = new Map<number, string[]>();
+    for (const e of fresh.entries) if (e.anilistId !== null && e.anilist) after.set(e.anilistId, e.customLists ?? []);
+    for (const fix of renameFixes(before, after, effective, saved)) {
+      try {
+        await saveAniListCustomLists(fix.id, fix.lists);
+        moved++;
+      } catch (error) {
+        failed++;
+        console.warn(`[anisync] custom list rename: entry ${fix.id} not moved: ${userMessage(error)}`);
+      }
+    }
+    if (moved > 0) invalidateList();
+  }
+  return { customLists: saved, moved, failed };
 }

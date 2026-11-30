@@ -40,6 +40,8 @@ export interface AniListListItem {
   format: string | null;
   nextAiring: NextAiring | null;
   state: EntryState;
+  /** AniList custom lists holding this anime, in the user's order */
+  customLists?: string[];
 }
 
 /**
@@ -106,6 +108,8 @@ export interface MergedEntry {
   diff: SyncField[];
   /** epoch ms of the most recent update on any service */
   updatedAt: number;
+  /** AniList custom lists holding this anime (AniList only, MAL has none); absent = none */
+  customLists?: string[];
 }
 
 export interface MergeInput {
@@ -195,6 +199,7 @@ export function mergeLists(input: MergeInput): MergedEntry[] {
       anilist: al.state,
       local: null,
       availability,
+      customLists: al.customLists ?? [],
     });
   }
 

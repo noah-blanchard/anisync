@@ -2,6 +2,7 @@
 
 import { CalendarClockIcon, ExternalLinkIcon, MinusIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import * as React from "react";
+import { EntryListsSection } from "@/components/custom-lists";
 import { Cover, ProgressBar, SyncBadges, TickNumber } from "@/components/entry-bits";
 import { useOverlay } from "@/components/overlay-context";
 import { ScorePicker, StatusPicker } from "@/components/pickers";
@@ -219,6 +220,8 @@ export function EntryDetail({ entry }: { entry: MergedEntry }) {
         </h3>
         <ScorePicker value={state?.score ?? 0} onChange={actions.setScore} />
       </section>
+
+      <EntryListsSection entry={entry} />
 
       <section className="flex flex-col gap-2">
         <h3 className="text-sm font-medium text-muted-foreground">Services</h3>

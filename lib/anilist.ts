@@ -3,6 +3,7 @@ import { z } from "zod";
 import { cleanSynopsis, type PoolItem } from "./booster";
 import { boosterQuery, boosterVariables, type BoosterDefinition, type BoosterFilter } from "./boosters";
 import { getConnection, readAccessToken, updateExtra } from "./connections";
+import { parseEntryCustomLists } from "./custom-lists";
 import { getEnv, redirectUris } from "./env";
 import { notConnected, ServiceError } from "./errors";
 import { fetchWithRetry, readJson } from "./http";
@@ -180,6 +181,7 @@ const listEntrySchema = z.object({
   repeat: z.number().nullish(),
   score: z.number().nullish(),
   updatedAt: z.number().nullish(),
+  customLists: z.unknown().optional(),
   media: z.object({
     id: z.number(),
     idMal: z.number().nullish(),
@@ -192,8 +194,15 @@ const listEntrySchema = z.object({
   }),
 });
 
+const mediaListOptionsSchema = z
+  .object({
+    scoreFormat: z.string().nullish(),
+    animeList: z.object({ customLists: z.array(z.string().nullish()).nullish() }).nullish(),
+  })
+  .nullish();
+
 const listSchema = z.object({
-  Viewer: z.object({ mediaListOptions: z.object({ scoreFormat: z.string().nullish() }).nullish() }).nullish(),
+  Viewer: z.object({ mediaListOptions: mediaListOptionsSchema }).nullish(),
   MediaListCollection: z
     .object({ lists: z.array(z.object({ entries: z.array(listEntrySchema).nullish() }).nullish()).nullish() })
     .nullish(),
@@ -201,11 +210,11 @@ const listSchema = z.object({
 
 const LIST_QUERY = `
 query ($uid: Int) {
-  Viewer { mediaListOptions { scoreFormat } }
+  Viewer { mediaListOptions { scoreFormat animeList { customLists } } }
   MediaListCollection(userId: $uid, type: ANIME, forceSingleCompletedList: true) {
     lists {
       entries {
-        id status progress repeat score(format: POINT_100) updatedAt
+        id status progress repeat score(format: POINT_100) updatedAt customLists
         media {
           id idMal episodes status format
           coverImage { large color }
@@ -233,12 +242,23 @@ function entryState(entry: {
   };
 }
 
-export async function fetchAniListList(): Promise<AniListListItem[]> {
+function userCustomLists(options: z.infer<typeof mediaListOptionsSchema>): string[] {
+  return (options?.animeList?.customLists ?? []).filter((n): n is string => typeof n === "string" && n.length > 0);
+}
+
+export interface AniListList {
+  items: AniListListItem[];
+  /** The user's anime custom lists, in their order */
+  customLists: string[];
+}
+
+export async function fetchAniListList(): Promise<AniListList> {
   const row = getConnection("anilist");
   if (!row) throw notConnected("anilist");
   const data = await gql(LIST_QUERY, { uid: Number(row.userId) }, listSchema, { label: "query MediaListCollection" });
 
   const scoreFormat = data.Viewer?.mediaListOptions?.scoreFormat ?? undefined;
+  const customLists = userCustomLists(data.Viewer?.mediaListOptions);
   if (scoreFormat && scoreFormat !== row.extra.scoreFormat) updateExtra("anilist", { ...row.extra, scoreFormat });
 
   // An entry appears once per custom list it belongs to: dedupe by media id.
@@ -260,10 +280,11 @@ export async function fetchAniListList(): Promise<AniListListItem[]> {
           ? { episode: m.nextAiringEpisode.episode, airingAt: m.nextAiringEpisode.airingAt * 1000 }
           : null,
         state: entryState(entry),
+        customLists: parseEntryCustomLists(entry.customLists, customLists),
       });
     }
   }
-  return [...byMedia.values()];
+  return { items: [...byMedia.values()], customLists };
 }
 
 // ---------------------------------------------------------------------------
@@ -295,6 +316,57 @@ export async function saveAniListEntry(mediaId: number, patch: EntryPatch): Prom
   if (patch.score !== undefined) variables.scoreRaw = toAniListScoreRaw(clampScore(patch.score));
   const data = await gql(SAVE_MUTATION, variables, saveSchema, { label: "mutation SaveMediaListEntry" });
   return entryState(data.SaveMediaListEntry);
+}
+
+const customListsSaveSchema = z.object({
+  SaveMediaListEntry: z.object({
+    id: z.number(),
+    status: z.enum(ANILIST_STATUSES).nullish(),
+    progress: z.number().nullish(),
+    score: z.number().nullish(),
+    updatedAt: z.number().nullish(),
+    customLists: z.unknown().optional(),
+  }),
+});
+
+/**
+ * Sets the full set of custom lists of an entry (AniList replaces it, it does not merge).
+ * Creates the entry when it is not in the list yet, so pass a status for a new one.
+ */
+export async function saveAniListCustomLists(
+  mediaId: number,
+  lists: readonly string[],
+  status?: EntryPatch["status"],
+): Promise<{ state: EntryState; customLists: string[] }> {
+  const variables: Record<string, unknown> = { mediaId, customLists: [...lists] };
+  if (status !== undefined) variables.status = toAniListStatus(status);
+  const data = await gql(
+    `mutation ($mediaId: Int, $status: MediaListStatus, $customLists: [String]) {
+      SaveMediaListEntry(mediaId: $mediaId, status: $status, customLists: $customLists) {
+        id status progress score(format: POINT_100) updatedAt customLists
+      }
+    }`,
+    variables,
+    customListsSaveSchema,
+    { label: "mutation SaveMediaListEntry(customLists)" },
+  );
+  const saved = data.SaveMediaListEntry;
+  return { state: entryState(saved), customLists: parseEntryCustomLists(saved.customLists, lists) };
+}
+
+/** Replaces the user's anime custom lists (create, rename, delete and reorder all go through here). */
+export async function saveAniListCustomListNames(names: readonly string[]): Promise<string[]> {
+  const data = await gql(
+    `mutation ($lists: [String]) {
+      UpdateUser(animeListOptions: { customLists: $lists }) {
+        mediaListOptions { scoreFormat animeList { customLists } }
+      }
+    }`,
+    { lists: [...names] },
+    z.object({ UpdateUser: z.object({ mediaListOptions: mediaListOptionsSchema }) }),
+    { label: "mutation UpdateUser(customLists)" },
+  );
+  return userCustomLists(data.UpdateUser.mediaListOptions);
 }
 
 export async function deleteAniListEntry(listEntryId: number): Promise<void> {
